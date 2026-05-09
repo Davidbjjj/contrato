@@ -59,7 +59,7 @@ export const VisualOas: React.FC<VisualOasProps> = ({
       </div>
       
       <div className="flex-1 overflow-y-auto p-1 scrollbar-thin scrollbar-thumb-slate-800">
-        <TreeNode label="Paths" type="folder">
+        <TreeNode label="Paths" type="folder" level={0}>
           {Object.entries(data.paths).map(([pathKey, pathItem]) => {
             const currentPath = ['paths', pathKey];
             return (
@@ -67,6 +67,7 @@ export const VisualOas: React.FC<VisualOasProps> = ({
                 key={pathKey} 
                 label={pathKey} 
                 type="path" 
+                level={1}
                 status={getStatus('paths', pathKey)}
                 reviewed={isReviewed(currentPath)}
                 onClick={(d) => onNodeClick?.(pathKey, d, diffAgainst?.paths?.[pathKey], currentPath)}
@@ -83,6 +84,7 @@ export const VisualOas: React.FC<VisualOasProps> = ({
                         key={method} 
                         label={method} 
                         type="operation"
+                        level={2}
                         description={op.summary}
                         reviewed={isReviewed(opPath)}
                         onClick={(d) => onNodeClick?.(`${pathKey} ${method}`, d, origOp, opPath)}
@@ -90,7 +92,7 @@ export const VisualOas: React.FC<VisualOasProps> = ({
                         data={op}
                       >
                         {op.requestBody && (
-                          <TreeNode label="Request Body" type="folder">
+                          <TreeNode label="Request Body" type="folder" level={3}>
                             <SchemaTree 
                               pathPrefix={[...opPath, 'requestBody', 'content', 'application/json', 'schema']}
                               schema={op.requestBody.content["application/json"]?.schema} 
@@ -98,16 +100,18 @@ export const VisualOas: React.FC<VisualOasProps> = ({
                               selectedLabel={selectedLabel}
                               originalSchema={origOp?.requestBody?.content?.["application/json"]?.schema}
                               reviewedPaths={reviewedPaths}
+                              level={4}
                             />
                           </TreeNode>
                         )}
                         {op.responses && (
-                          <TreeNode label="Responses" type="folder">
+                          <TreeNode label="Responses" type="folder" level={3}>
                              {Object.entries(op.responses).map(([code, resp]: [string, any]) => {
                                const respPath = [...opPath, 'responses', code];
                                return (
                                  <TreeNode 
                                    key={code} label={code} type="field" description={resp.description}
+                                   level={4}
                                    reviewed={isReviewed(respPath)}
                                    onClick={(d) => onNodeClick?.(code, d, origOp?.responses?.[code], respPath)}
                                    selected={selectedLabel === code}
@@ -121,6 +125,7 @@ export const VisualOas: React.FC<VisualOasProps> = ({
                                        selectedLabel={selectedLabel}
                                        originalSchema={origOp?.responses?.[code]?.content?.["application/json"]?.schema}
                                        reviewedPaths={reviewedPaths}
+                                       level={5}
                                      />
                                    )}
                                  </TreeNode>
@@ -138,8 +143,8 @@ export const VisualOas: React.FC<VisualOasProps> = ({
           })}
         </TreeNode>
 
-        <TreeNode label="Components" type="folder">
-          <TreeNode label="Schemas" type="folder">
+        <TreeNode label="Components" type="folder" level={0}>
+          <TreeNode label="Schemas" type="folder" level={1}>
             {data.components?.schemas && Object.entries(data.components.schemas).map(([name, schema]) => {
               const schemaPath = ['components', 'schemas', name];
               const s = schema as any;
@@ -148,6 +153,7 @@ export const VisualOas: React.FC<VisualOasProps> = ({
                   key={name} 
                   label={name} 
                   type="schema" 
+                  level={2}
                   description={s.description}
                   status={getStatus('schemas', name)}
                   reviewed={isReviewed(schemaPath)}
@@ -162,6 +168,7 @@ export const VisualOas: React.FC<VisualOasProps> = ({
                     selectedLabel={selectedLabel}
                     originalSchema={diffAgainst?.components?.schemas?.[name]}
                     reviewedPaths={reviewedPaths}
+                    level={3}
                   />
                 </TreeNode>
               );
@@ -191,6 +198,7 @@ const SchemaTree: React.FC<{
       <TreeNode 
         label={`$ref: ${schema.$ref.split('/').pop()}`} 
         type="field" 
+        level={level}
         reviewed={isReviewed(pathPrefix)}
         onClick={(d) => onNodeClick?.(pathPrefix[pathPrefix.length-1] || schema.$ref!, d, originalSchema, pathPrefix)}
         selected={selectedLabel === schema.$ref}
@@ -210,6 +218,7 @@ const SchemaTree: React.FC<{
               key={name} 
               label={name} 
               type="field" 
+              level={level}
               metadata={p.type} 
               description={p.description}
               reviewed={isReviewed(propPath)}
@@ -238,6 +247,7 @@ const SchemaTree: React.FC<{
     return (
       <TreeNode 
         label="items" type="folder" metadata="array"
+        level={level}
         reviewed={isReviewed(itemsPath)}
       >
         <SchemaTree 
