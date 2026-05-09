@@ -81,6 +81,19 @@ export function useOasMerger(initialPrd: OAS, initialTech: OAS) {
     });
   };
 
+  const clearPrd = () => {
+    const empty: OAS = { openapi: "3.0.0", info: { title: "Empty", version: "0.0.0" }, paths: {} };
+    setPrd(empty);
+    setTarget(empty);
+    setIsMerged(false);
+  };
+
+  const clearTech = () => {
+    const empty: OAS = { openapi: "3.0.0", info: { title: "Empty", version: "0.0.0" }, paths: {} };
+    setTech(empty);
+    setIsMerged(false);
+  };
+
   return {
     prd,
     tech,
@@ -91,6 +104,8 @@ export function useOasMerger(initialPrd: OAS, initialTech: OAS) {
     revertNode,
     reset,
     parseAndSetPrd,
-    parseAndSetTech
+    parseAndSetTech,
+    clearPrd,
+    clearTech
   };
 }

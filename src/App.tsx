@@ -18,7 +18,8 @@ import {
   AlertTriangle,
   Settings2,
   Plus,
-  Upload
+  Upload,
+  Trash2
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import * as yaml from "js-yaml";
@@ -41,7 +42,9 @@ export default function App() {
     revertNode,
     reset, 
     parseAndSetPrd, 
-    parseAndSetTech 
+    parseAndSetTech,
+    clearPrd,
+    clearTech
   } = useOasMerger(MOCK_PRD_PRODUCT, MOCK_TECH_API);
 
   const [isAiLoading, setIsAiLoading] = useState(false);
@@ -166,12 +169,20 @@ export default function App() {
                  <span className="text-[10px] font-bold uppercase text-slate-500 tracking-widest">Production Build</span>
                  <span className="text-[9px] bg-slate-800 px-1.5 py-0.5 rounded text-slate-400 font-mono">v1.4.2</span>
                </div>
-               <button 
-                 onClick={() => setImportTarget('prd')}
-                 className="text-[9px] text-blue-400 hover:text-blue-300 flex items-center gap-1 uppercase font-bold tracking-tighter"
-                >
-                  <Upload className="w-3 h-3" /> Load
-                </button>
+               <div className="flex gap-3">
+                 <button 
+                   onClick={() => setImportTarget('prd')}
+                   className="text-[9px] text-blue-400 hover:text-blue-300 flex items-center gap-1 uppercase font-bold tracking-tighter transition-colors"
+                  >
+                    <Upload className="w-3 h-3" /> Load
+                  </button>
+                  <button 
+                   onClick={clearPrd}
+                   className="text-[9px] text-rose-500 hover:text-rose-400 flex items-center gap-1 uppercase font-bold tracking-tighter transition-colors"
+                  >
+                    <Trash2 className="w-3 h-3" /> Clear
+                  </button>
+               </div>
              </div>
              <div className="flex-1 min-h-0 bg-slate-950/50 rounded-lg overflow-hidden border border-slate-800/50">
                <VisualOas 
@@ -194,12 +205,20 @@ export default function App() {
                    <span className="text-[9px] border border-blue-500/30 text-blue-400 px-1.5 py-0.5 rounded font-mono uppercase tracking-tighter">Ledger</span>
                  </div>
                </div>
-               <button 
-                 onClick={() => setImportTarget('tech')}
-                 className="text-[9px] text-blue-400 hover:text-blue-300 flex items-center gap-1 uppercase font-bold tracking-tighter"
-                >
-                  <Upload className="w-3 h-3" /> Load
-                </button>
+               <div className="flex gap-3">
+                 <button 
+                   onClick={() => setImportTarget('tech')}
+                   className="text-[9px] text-blue-400 hover:text-blue-300 flex items-center gap-1 uppercase font-bold tracking-tighter transition-colors"
+                  >
+                    <Upload className="w-3 h-3" /> Load
+                  </button>
+                  <button 
+                   onClick={clearTech}
+                   className="text-[9px] text-rose-500 hover:text-rose-400 flex items-center gap-1 uppercase font-bold tracking-tighter transition-colors"
+                  >
+                    <Trash2 className="w-3 h-3" /> Clear
+                  </button>
+               </div>
              </div>
              
              <div className="absolute top-1/2 -left-3 transform -translate-y-1/2 z-10 hidden md:block">

@@ -142,12 +142,13 @@ export const VisualOas: React.FC<VisualOasProps> = ({
           <TreeNode label="Schemas" type="folder">
             {data.components?.schemas && Object.entries(data.components.schemas).map(([name, schema]) => {
               const schemaPath = ['components', 'schemas', name];
+              const s = schema as any;
               return (
                 <TreeNode 
                   key={name} 
                   label={name} 
                   type="schema" 
-                  description={schema.description}
+                  description={s.description}
                   status={getStatus('schemas', name)}
                   reviewed={isReviewed(schemaPath)}
                   onClick={(d) => onNodeClick?.(name, d, diffAgainst?.components?.schemas?.[name], schemaPath)}
@@ -203,13 +204,14 @@ const SchemaTree: React.FC<{
       <>
         {Object.entries(schema.properties).map(([name, prop]) => {
           const propPath = [...pathPrefix, 'properties', name];
+          const p = prop as any;
           return (
             <TreeNode 
               key={name} 
               label={name} 
               type="field" 
-              metadata={prop.type} 
-              description={prop.description}
+              metadata={p.type} 
+              description={p.description}
               reviewed={isReviewed(propPath)}
               onClick={(d) => onNodeClick?.(name, d, originalSchema?.properties?.[name], propPath)}
               selected={selectedLabel === name}
