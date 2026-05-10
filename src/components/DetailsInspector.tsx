@@ -198,10 +198,10 @@ export const DetailsInspector: React.FC<DetailsInspectorProps> = ({
                         key={`${part.id}-${li}`} 
                         className={cn(
                           "group/line border-b border-slate-800/10 transition-colors",
-                          part.added && !part.rejected && "bg-emerald-500/10 text-emerald-300",
+                          part.added && !part.rejected && "bg-emerald-500/20 text-emerald-300",
                           part.added && part.rejected && "bg-slate-900 text-slate-700 line-through opacity-30",
-                          part.removed && !part.rejected && "bg-rose-500/5 text-rose-500/50 italic opacity-40",
-                          part.removed && part.rejected && "bg-rose-500/20 text-rose-200 font-bold",
+                          part.removed && !part.rejected && "bg-rose-500/20 text-rose-400 italic",
+                          part.removed && part.rejected && "bg-rose-500/30 text-rose-100 font-bold",
                           !part.added && !part.removed && "text-slate-400 hover:bg-slate-800/30",
                         )}
                       >
