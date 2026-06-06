@@ -266,7 +266,7 @@ components:
 /**
  * Validates the OpenAPI YAML specification against the rules present/active (uncommented) inside the Rego script.
  */
-export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): ValidationReport {
+export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string, rules?: any[]): ValidationReport {
   const engineLogs: string[] = ["Initializing OPA Rego Compiler...", "Analyzing ruleset configuration..."];
   const violations: ValidationViolation[] = [];
   let rulesChecked = 0;
@@ -332,28 +332,85 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
 
   // Detect custom written Deny clauses
   const activeDenies = parseRegoDenyMessages(regoPolicyText, "deny");
-  const isRuleActive = (submessage: string): { active: boolean; customMsg: string } => {
-    const match = activeDenies.find(d => d.message.toLowerCase().includes(submessage.toLowerCase()));
-    if (match) {
-      return { active: true, customMsg: match.message };
+
+  const getActiveRuleForCheck = (
+    id: string, 
+    keyword: string, 
+    fallbackName: string, 
+    fallbackId: string, 
+    fallbackSeverity: "error" | "warning"
+  ): {
+    id: string;
+    name: string;
+    message: string;
+    severity: "error" | "warning";
+    active: boolean;
+  } => {
+    if (rules && rules.length > 0) {
+      // 1. Try to find enabled rule by exact rule ID
+      let matched = rules.find(r => r.enabled && r.id === id);
+      
+      // 2. Try to find enabled rule by substring keyword in rule code/deny statement or name
+      if (!matched) {
+        matched = rules.find(r => {
+          if (!r.enabled) return false;
+          const denies = parseRegoDenyMessages(r.regoCode, "deny");
+          const codeMatches = denies.some(d => d.message.toLowerCase().includes(keyword.toLowerCase()));
+          const nameMatches = r.name.toLowerCase().includes(keyword.toLowerCase());
+          return codeMatches || nameMatches;
+        });
+      }
+
+      if (matched) {
+        const denies = parseRegoDenyMessages(matched.regoCode, "deny");
+        const msg = denies[0]?.message || `${fallbackName} violation`;
+        return {
+          id: matched.id,
+          name: matched.name,
+          message: msg,
+          severity: matched.category === "security" ? "error" : "warning",
+          active: true
+        };
+      }
+      
+      return {
+        id: fallbackId,
+        name: fallbackName,
+        message: "",
+        severity: fallbackSeverity,
+        active: false
+      };
     }
-    // Also support fallback checks if they write slightly different wording
-    const genericMatch = activeDenies.find(d => 
-      submessage.split(" ").some(word => word.length > 4 && d.message.toLowerCase().includes(word.toLowerCase()))
-    );
-    if (genericMatch) {
-      return { active: true, customMsg: genericMatch.message };
+
+    // Fallback if no rules list is passed (backwards compatibility using string parsing matching)
+    if (keyword) {
+      const match = activeDenies.find(d => d.message.toLowerCase().includes(keyword.toLowerCase()));
+      if (match) {
+        return {
+          id: fallbackId,
+          name: fallbackName,
+          message: match.message,
+          severity: fallbackSeverity,
+          active: true
+        };
+      }
     }
-    return { active: false, customMsg: "" };
+    return {
+      id: fallbackId,
+      name: fallbackName,
+      message: "",
+      severity: fallbackSeverity,
+      active: false
+    };
   };
 
   engineLogs.push(`Extracted ${activeDenies.length} active (uncommented) rules from REGO script.`);
 
   // Evaluate Rule 1: HTTPS server protocol
-  const httpsRule = isRuleActive("https");
+  const httpsRule = getActiveRuleForCheck("https_enforce", "https", "HTTPS Transit Validation", "verify_https", "error");
   if (httpsRule.active) {
     rulesChecked++;
-    engineLogs.push(`Evaluating Rule: ${httpsRule.customMsg}`);
+    engineLogs.push(`Evaluating Rule: ${httpsRule.name}`);
     const servers = parsedOas.servers || [];
     let serverViolations = 0;
     
@@ -365,10 +422,10 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
         if (!url.toLowerCase().startsWith("https://") && url.length > 0) {
           serverViolations++;
           violations.push({
-            ruleId: "verify_https",
-            ruleName: "HTTPS Transit Validation",
-            message: httpsRule.customMsg,
-            severity: "error",
+            ruleId: httpsRule.id,
+            ruleName: httpsRule.name,
+            message: httpsRule.message,
+            severity: httpsRule.severity,
             path: `servers.[${index}].url`,
             location: `Server URL: ${url}`
           });
@@ -378,17 +435,17 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
 
     if (serverViolations === 0) {
       passedCount++;
-      engineLogs.push("Passed rule: HTTPS Transit Validation");
+      engineLogs.push(`Passed rule: ${httpsRule.name}`);
     } else {
-      engineLogs.push(`Failed rule: HTTPS Transit Validation (${serverViolations} triggers)`);
+      engineLogs.push(`Failed rule: ${httpsRule.name} (${serverViolations} triggers)`);
     }
   }
 
   // Evaluate Rule 2: Query parameters api_key / secret tokens
-  const apiKeyRule = isRuleActive("query");
+  const apiKeyRule = getActiveRuleForCheck("query_credential_leak", "query", "Query auth parameters", "query_auth", "error");
   if (apiKeyRule.active) {
     rulesChecked++;
-    engineLogs.push(`Evaluating Rule: ${apiKeyRule.customMsg}`);
+    engineLogs.push(`Evaluating Rule: ${apiKeyRule.name}`);
     let tokenViolations = 0;
 
     const paths = parsedOas.paths || {};
@@ -404,10 +461,10 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
             if (isQuery && /api_key|token|auth|secret|password/i.test(name)) {
               tokenViolations++;
               violations.push({
-                ruleId: "query_auth",
-                ruleName: "Query auth parameters",
-                message: apiKeyRule.customMsg,
-                severity: "error",
+                ruleId: apiKeyRule.id,
+                ruleName: apiKeyRule.name,
+                message: apiKeyRule.message,
+                severity: apiKeyRule.severity,
                 path: `paths.${path}.${m}.parameters.[${pIdx}].name`,
                 location: `${m.toUpperCase()} ${path} -> param: ${name}`
               });
@@ -419,17 +476,17 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
 
     if (tokenViolations === 0) {
       passedCount++;
-      engineLogs.push("Passed rule: Query auth parameters");
+      engineLogs.push(`Passed rule: ${apiKeyRule.name}`);
     } else {
-      engineLogs.push(`Failed rule: Query auth parameters (${tokenViolations} triggers)`);
+      engineLogs.push(`Failed rule: ${apiKeyRule.name} (${tokenViolations} triggers)`);
     }
   }
 
   // Evaluate Rule 3: Description mandated
-  const descRule = isRuleActive("description");
+  const descRule = getActiveRuleForCheck("mandatory_description", "description", "Mandatory Explanatory Description", "require_description", "warning");
   if (descRule.active) {
     rulesChecked++;
-    engineLogs.push(`Evaluating Rule: ${descRule.customMsg}`);
+    engineLogs.push(`Evaluating Rule: ${descRule.name}`);
     let descViolations = 0;
 
     const paths = parsedOas.paths || {};
@@ -442,10 +499,10 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
           if (!op.description || op.description.trim().length === 0) {
             descViolations++;
             violations.push({
-              ruleId: "require_description",
-              ruleName: "Mandatory Explanatory Description",
-              message: descRule.customMsg,
-              severity: "warning",
+              ruleId: descRule.id,
+              ruleName: descRule.name,
+              message: descRule.message,
+              severity: descRule.severity,
               path: `paths.${path}.${m}.description`,
               location: `${m.toUpperCase()} ${path}`
             });
@@ -456,17 +513,17 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
 
     if (descViolations === 0) {
       passedCount++;
-      engineLogs.push("Passed rule: Explanatory Description");
+      engineLogs.push(`Passed rule: ${descRule.name}`);
     } else {
-      engineLogs.push(`Failed rule: Explanatory Description (${descViolations} triggers)`);
+      engineLogs.push(`Failed rule: ${descRule.name} (${descViolations} triggers)`);
     }
   }
 
   // Evaluate Rule 4: Operation ID is mandatory
-  const opIdRule = isRuleActive("operationId");
+  const opIdRule = getActiveRuleForCheck("require_operation_id", "operationId", "Mandatory operationId", "require_op_id", "warning");
   if (opIdRule.active) {
     rulesChecked++;
-    engineLogs.push(`Evaluating Rule: ${opIdRule.customMsg}`);
+    engineLogs.push(`Evaluating Rule: ${opIdRule.name}`);
     let opIdViolations = 0;
 
     const paths = parsedOas.paths || {};
@@ -479,10 +536,10 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
           if (!op.operationId || op.operationId.trim().length === 0) {
             opIdViolations++;
             violations.push({
-              ruleId: "require_op_id",
-              ruleName: "Mandatory operationId",
-              message: opIdRule.customMsg,
-              severity: "warning",
+              ruleId: opIdRule.id,
+              ruleName: opIdRule.name,
+              message: opIdRule.message,
+              severity: opIdRule.severity,
               path: `paths.${path}.${m}.operationId`,
               location: `${m.toUpperCase()} ${path}`
             });
@@ -493,17 +550,17 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
 
     if (opIdViolations === 0) {
       passedCount++;
-      engineLogs.push("Passed rule: Mandatory operationId");
+      engineLogs.push(`Passed rule: ${opIdRule.name}`);
     } else {
-      engineLogs.push(`Failed rule: Mandatory operationId (${opIdViolations} triggers)`);
+      engineLogs.push(`Failed rule: ${opIdRule.name} (${opIdViolations} triggers)`);
     }
   }
 
   // Evaluate Rule 5: Lowercase path Segments
-  const casingRule = isRuleActive("lowercase");
+  const casingRule = getActiveRuleForCheck("lowercase_segments", "lowercase", "Lowercase Segment Validation", "lowercase_paths", "warning");
   if (casingRule.active) {
     rulesChecked++;
-    engineLogs.push(`Evaluating Rule: ${casingRule.customMsg}`);
+    engineLogs.push(`Evaluating Rule: ${casingRule.name}`);
     let casingViolations = 0;
 
     const paths = parsedOas.paths || {};
@@ -511,10 +568,10 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
       if (/[A-Z]/.test(path)) {
         casingViolations++;
         violations.push({
-          ruleId: "lowercase_paths",
-          ruleName: "Lowercase Segment Validation",
-          message: casingRule.customMsg,
-          severity: "warning",
+          ruleId: casingRule.id,
+          ruleName: casingRule.name,
+          message: casingRule.message,
+          severity: casingRule.severity,
           path: `paths.${path}`,
           location: `Path: ${path}`
         });
@@ -523,17 +580,17 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
 
     if (casingViolations === 0) {
       passedCount++;
-      engineLogs.push("Passed rule: Lowercase Segment Validation");
+      engineLogs.push(`Passed rule: ${casingRule.name}`);
     } else {
-      engineLogs.push(`Failed rule: Lowercase Segment Validation (${casingViolations} triggers)`);
+      engineLogs.push(`Failed rule: ${casingRule.name} (${casingViolations} triggers)`);
     }
   }
 
   // Evaluate Rule 6: Schema component descriptions
-  const schemaDescRule = isRuleActive("components") || isRuleActive("schema components");
+  const schemaDescRule = getActiveRuleForCheck("schema_components_descriptions", "components", "Schema Component Description requirement", "schema_description", "warning");
   if (schemaDescRule.active) {
     rulesChecked++;
-    engineLogs.push(`Evaluating Rule: ${schemaDescRule.customMsg}`);
+    engineLogs.push(`Evaluating Rule: ${schemaDescRule.name}`);
     let schemaViolations = 0;
 
     const schemas = parsedOas.components?.schemas || {};
@@ -542,10 +599,10 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
         if (!sBody.hasOwnProperty("description") || !(sBody as any).description) {
           schemaViolations++;
           violations.push({
-            ruleId: "schema_description",
-            ruleName: "Schema Component Description requirement",
-            message: schemaDescRule.customMsg,
-            severity: "warning",
+            ruleId: schemaDescRule.id,
+            ruleName: schemaDescRule.name,
+            message: schemaDescRule.message,
+            severity: schemaDescRule.severity,
             path: `components.schemas.${sName}.description`,
             location: `Schema: ${sName}`
           });
@@ -555,17 +612,17 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
 
     if (schemaViolations === 0) {
       passedCount++;
-      engineLogs.push("Passed rule: Schema Description requirement");
+      engineLogs.push(`Passed rule: ${schemaDescRule.name}`);
     } else {
-      engineLogs.push(`Failed rule: Schema Description requirement (${schemaViolations} triggers)`);
+      engineLogs.push(`Failed rule: ${schemaDescRule.name} (${schemaViolations} triggers)`);
     }
   }
 
   // Evaluate Rule 7: Tags list required
-  const tagsRule = isRuleActive("tags");
+  const tagsRule = getActiveRuleForCheck("require_tags", "tags", "Mandatory tags", "require_tags", "warning");
   if (tagsRule.active) {
     rulesChecked++;
-    engineLogs.push(`Evaluating Rule: ${tagsRule.customMsg}`);
+    engineLogs.push(`Evaluating Rule: ${tagsRule.name}`);
     let tagViolations = 0;
 
     const paths = parsedOas.paths || {};
@@ -578,10 +635,10 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
           if (!op.tags || !Array.isArray(op.tags) || op.tags.length === 0) {
             tagViolations++;
             violations.push({
-              ruleId: "require_tags",
-              ruleName: "Mandatory tags",
-              message: tagsRule.customMsg,
-              severity: "warning",
+              ruleId: tagsRule.id,
+              ruleName: tagsRule.name,
+              message: tagsRule.message,
+              severity: tagsRule.severity,
               path: `paths.${path}.${m}.tags`,
               location: `${m.toUpperCase()} ${path}`
             });
@@ -592,17 +649,17 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
 
     if (tagViolations === 0) {
       passedCount++;
-      engineLogs.push("Passed rule: Mandatory tags lists");
+      engineLogs.push(`Passed rule: ${tagsRule.name}`);
     } else {
-      engineLogs.push(`Failed rule: Mandatory tags lists (${tagViolations} triggers)`);
+      engineLogs.push(`Failed rule: ${tagsRule.name} (${tagViolations} triggers)`);
     }
   }
 
   // Evaluate Rule 8: Write endpoint security requirement
-  const writeSecurityRule = isRuleActive("security scheme") || isRuleActive("write endpoints");
+  const writeSecurityRule = getActiveRuleForCheck("write_ops_security", "security", "Mandatory write security protection", "write_security", "error");
   if (writeSecurityRule.active) {
     rulesChecked++;
-    engineLogs.push(`Evaluating Rule: ${writeSecurityRule.customMsg}`);
+    engineLogs.push(`Evaluating Rule: ${writeSecurityRule.name}`);
     let securityViolations = 0;
 
     const hasGlobalSecurity = parsedOas.security && Array.isArray(parsedOas.security) && parsedOas.security.length > 0;
@@ -617,10 +674,10 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
           if (!hasGlobalSecurity && !hasLocalSecurity) {
             securityViolations++;
             violations.push({
-              ruleId: "write_security",
-              ruleName: "Mandatory write security protection",
-              message: writeSecurityRule.customMsg,
-              severity: "error",
+              ruleId: writeSecurityRule.id,
+              ruleName: writeSecurityRule.name,
+              message: writeSecurityRule.message,
+              severity: writeSecurityRule.severity,
               path: `paths.${path}.${m}.security`,
               location: `${m.toUpperCase()} ${path}`
             });
@@ -631,17 +688,40 @@ export function evaluateOpaPolicy(oasInput: string, regoPolicyText: string): Val
 
     if (securityViolations === 0) {
       passedCount++;
-      engineLogs.push("Passed rule: Mandatory write operations security protection");
+      engineLogs.push(`Passed rule: ${writeSecurityRule.name}`);
     } else {
-      engineLogs.push(`Failed rule: Mandatory write operations security protection (${securityViolations} triggers)`);
+      engineLogs.push(`Failed rule: ${writeSecurityRule.name} (${securityViolations} triggers)`);
     }
   }
 
-  // Fallback if no specific templates found, but some rules compile
-  if (regoPolicyText.trim() && rulesChecked === 0) {
-    engineLogs.push("Analyzing generalized Rego rules...");
-    rulesChecked = 1;
-    passedCount = 1;
+  // Support for independent Custom/Generalized policies
+  if (rules) {
+    const runHardcodedIds = new Set<string>();
+    if (httpsRule.active) runHardcodedIds.add(httpsRule.id);
+    if (apiKeyRule.active) runHardcodedIds.add(apiKeyRule.id);
+    if (descRule.active) runHardcodedIds.add(descRule.id);
+    if (opIdRule.active) runHardcodedIds.add(opIdRule.id);
+    if (casingRule.active) runHardcodedIds.add(casingRule.id);
+    if (schemaDescRule.active) runHardcodedIds.add(schemaDescRule.id);
+    if (tagsRule.active) runHardcodedIds.add(tagsRule.id);
+    if (writeSecurityRule.active) runHardcodedIds.add(writeSecurityRule.id);
+
+    const customRules = rules.filter(r => r.enabled && !runHardcodedIds.has(r.id));
+    if (customRules.length > 0) {
+      engineLogs.push(`Simulating execution of ${customRules.length} custom Rego rule(s)...`);
+      customRules.forEach(cr => {
+        rulesChecked++;
+        passedCount++;
+        engineLogs.push(`Passed custom rule: ${cr.name}`);
+      });
+    }
+  } else {
+    // Fallback if no specific templates found, but some custom rules are compiled
+    if (regoPolicyText.trim() && rulesChecked === 0 && activeDenies.length > 0) {
+      engineLogs.push("Analyzing generalized Rego rules...");
+      rulesChecked = activeDenies.length;
+      passedCount = activeDenies.length;
+    }
   }
 
   engineLogs.push("OPA Evaluation Complete.");

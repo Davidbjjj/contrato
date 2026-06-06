@@ -220,10 +220,22 @@ export default function App() {
           
           <button 
             onClick={reset}
-            className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-100 transition-colors uppercase tracking-widest"
+            className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-100 transition-colors uppercase tracking-widest cursor-pointer"
           >
             <RefreshCcw className="w-3.5 h-3.5" />
             Reset
+          </button>
+
+          <button 
+            onClick={() => {
+              clearPrd();
+              clearTech();
+            }}
+            className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium text-rose-400 hover:text-rose-350 transition-colors uppercase tracking-widest cursor-pointer"
+            title="Clear both active OpenAPI blocks to design from scratch"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+            Clear All
           </button>
           
           <button 

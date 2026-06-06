@@ -198,10 +198,10 @@ export const DetailsInspector: React.FC<DetailsInspectorProps> = ({
                         key={`${part.id}-${li}`} 
                         className={cn(
                           "group/line border-b border-slate-800/10 transition-colors",
-                          part.added && !part.rejected && "bg-emerald-500/20 text-emerald-300",
+                          part.added && !part.rejected && "bg-emerald-950/40 text-emerald-300 border-l-4 border-emerald-500",
                           part.added && part.rejected && "bg-slate-900 text-slate-700 line-through opacity-30",
-                          part.removed && !part.rejected && "bg-rose-500/20 text-rose-400 italic",
-                          part.removed && part.rejected && "bg-rose-500/30 text-rose-100 font-bold",
+                          part.removed && !part.rejected && "bg-rose-950/60 text-rose-200 border-l-4 border-rose-500 font-medium",
+                          part.removed && part.rejected && "bg-rose-500/40 text-white font-extrabold",
                           !part.added && !part.removed && "text-slate-400 hover:bg-slate-800/30",
                         )}
                       >
@@ -349,15 +349,15 @@ export const DetailsInspector: React.FC<DetailsInspectorProps> = ({
                 dark: {
                   diffViewerBackground: '#0d1117',
                   diffViewerColor: '#c9d1d9',
-                  addedBackground: '#2ea04326',
+                  addedBackground: 'rgba(46, 160, 67, 0.25)',
                   addedColor: '#3fb950',
-                  removedBackground: '#f8514926',
-                  removedColor: '#f85149',
-                  wordAddedBackground: '#2ea0434d',
-                  wordRemovedBackground: '#f851494d',
-                  addedGutterBackground: '#2ea04326',
-                  removedGutterBackground: '#f8514926',
-                  gutterColor: '#484f58',
+                  removedBackground: 'rgba(244, 63, 94, 0.45)', // Thick highly-noticeable vibrant rose background
+                  removedColor: '#ffa4a0', // Bright coral pastel text for extreme reading ease
+                  wordAddedBackground: 'rgba(46, 160, 67, 0.45)',
+                  wordRemovedBackground: 'rgba(244, 63, 94, 0.65)', // Accentuate single parameter modifications
+                  addedGutterBackground: 'rgba(46, 160, 67, 0.15)',
+                  removedGutterBackground: 'rgba(244, 63, 94, 0.25)', // Clearly highlights the entire line indices column in bright red
+                  gutterColor: '#8a929b',
                   codeFoldGutterBackground: '#161b22',
                   codeFoldBackground: '#0d1117',
                 }

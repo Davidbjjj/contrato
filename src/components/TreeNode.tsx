@@ -75,14 +75,14 @@ export const TreeNode: React.FC<TreeNodeProps> = ({
         {Array.from({ length: level }).map((_, i) => (
           <div 
             key={i}
-            className="absolute top-0 bottom-0 border-r border-slate-800/60"
-            style={{ left: `${(i + 1) * 14}px` }}
+            className="absolute top-0 bottom-0 border-r border-slate-800"
+            style={{ left: `${(i + 1) * 18}px` }}
           />
         ))}
 
         <div 
           className="flex items-center gap-2 flex-1 min-w-0" 
-          style={{ marginLeft: `${level * 14}px` }}
+          style={{ marginLeft: `${level * 18}px` }}
         >
           <div className="w-4 flex items-center justify-center text-slate-500 chevron-trigger hover:text-white" onClick={(e) => {
             if (hasChildren) {
