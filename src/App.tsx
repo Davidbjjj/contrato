@@ -19,7 +19,11 @@ import {
   Settings2,
   Plus,
   Upload,
-  Trash2
+  Trash2,
+  Shield,
+  ArrowLeft,
+  ChevronRight,
+  Code2
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import * as yaml from "js-yaml";
@@ -27,6 +31,7 @@ import { VisualOas } from "./components/VisualOas";
 import { ImportDialog } from "./components/ImportDialog";
 import { DetailsInspector } from "./components/DetailsInspector";
 import { SuccessModal } from "./components/SuccessModal";
+import { OpaValidator } from "./components/OpaValidator";
 import { MOCK_PRD_PRODUCT, MOCK_TECH_API } from "./lib/oas-engine";
 import { useOasMerger } from "./lib/useOasMerger";
 import { cn } from "./lib/utils";
@@ -47,6 +52,7 @@ export default function App() {
     clearTech
   } = useOasMerger(MOCK_PRD_PRODUCT, MOCK_TECH_API);
 
+  const [view, setView] = useState<'home' | 'composer' | 'opa-validator'>('home');
   const [isAiLoading, setIsAiLoading] = useState(false);
   const [activeTab, setActiveTab] = useState<'review' | 'merged'>('review');
   const [importTarget, setImportTarget] = useState<'prd' | 'tech' | null>(null);
@@ -75,11 +81,128 @@ export default function App() {
     setSelectedNode({ label, data, originalData, path });
   };
 
+  if (view === 'opa-validator') {
+    return <OpaValidator onBackToHome={() => setView('home')} />;
+  }
+
+  if (view === 'home') {
+    return (
+      <div className="min-h-screen bg-slate-950 text-slate-300 font-sans selection:bg-blue-600/30 flex flex-col justify-between">
+        {/* Hub Header */}
+        <header className="h-16 border-b border-slate-900 bg-slate-900/40 backdrop-blur-md flex items-center justify-between px-6 shrink-0">
+          <div className="flex items-center gap-4">
+            <div className="w-8 h-8 rounded bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center shadow-lg shadow-blue-500/15">
+              <Shield className="w-4 h-4 text-white" />
+            </div>
+            <div>
+              <h1 className="text-slate-100 font-bold text-sm tracking-tight uppercase">API ENGINEERING SUITE</h1>
+              <p className="text-[10px] text-slate-500 uppercase tracking-widest font-semibold italic">Compliance & Merging Portal</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-[10px] font-mono text-slate-500 uppercase">SYS STATUS: GREEN</span>
+            <div className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+          </div>
+        </header>
+
+        {/* Hero & Intro Section */}
+        <main className="flex-1 max-w-6xl w-full mx-auto p-6 md:p-12 flex flex-col justify-center gap-8 md:gap-12">
+          <div className="text-center space-y-3 max-w-2xl mx-auto">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-900 text-blue-400 border border-slate-800 rounded-full text-[10px] font-bold uppercase tracking-widest mb-2">
+              <Sparkles className="w-3.5 h-3.5 text-blue-400 animate-swing" /> Enterprise Compliance Gate
+            </div>
+            <h2 className="text-3xl md:text-4xl font-extrabold text-white tracking-tight leading-tight">
+              API Composition & <br />
+              <span className="bg-gradient-to-r from-blue-400 to-indigo-400 bg-clip-text text-transparent">Compliance sandbox</span>
+            </h2>
+            <p className="text-xs md:text-sm text-slate-400 leading-relaxed font-medium">
+              Manage schema merges using dynamic document compilers, or write stateful Open Policy Agent (OPA) REGO rules to safeguard OpenAPI schemas before production deployment.
+            </p>
+          </div>
+
+          {/* Core Feature Access Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl w-full mx-auto">
+            
+            {/* Card 1: Merge spec */}
+            <div 
+              onClick={() => setView('composer')}
+              className="group cursor-pointer bg-slate-900/40 border border-slate-800/80 hover:border-blue-500/50 hover:bg-slate-900/60 transition-all p-8 rounded-2xl flex flex-col gap-5 relative overflow-hidden shadow-[0_20px_40px_rgba(0,0,0,0.3)] shadow-slate-950"
+            >
+              <div className="absolute top-0 right-0 w-24 h-24 bg-blue-500/5 rounded-full blur-2xl group-hover:bg-blue-500/10 transition-colors" />
+              <div className="w-11 h-11 bg-blue-500/10 text-blue-400 border border-blue-500/20 rounded-xl flex items-center justify-center shadow-inner group-hover:scale-110 transition-transform">
+                <Cpu className="w-5 h-5" />
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-base font-bold text-slate-100 group-hover:text-blue-400 transition-colors uppercase tracking-tight">
+                  API PRODUCT COMPOSER
+                </h3>
+                <p className="text-[11px] text-slate-500 font-mono tracking-wider uppercase font-extrabold">OAS Schema Alignment</p>
+              </div>
+              <p className="text-xs text-slate-400 leading-relaxed font-normal">
+                Merge technical API branches and product specifications cleanly. Keeps custom descriptions, aligns endpoints, highlights structural changes, and generates output releases.
+              </p>
+              <ul className="text-[10px] text-slate-500 space-y-1 font-mono uppercase tracking-tight mt-1 border-t border-slate-800/60 pt-4">
+                <li className="flex items-center gap-2"><div className="w-1.5 h-1.5 rounded-full bg-slate-700" /> Git-like side-by-side diff</li>
+                <li className="flex items-center gap-2"><div className="w-1.5 h-1.5 rounded-full bg-slate-700" /> Preserves Hand-Written docs</li>
+                <li className="flex items-center gap-2"><div className="w-1.5 h-1.5 rounded-full bg-slate-700" /> Single-click composite deployment</li>
+              </ul>
+              <button className="mt-4 py-2 bg-slate-800 hover:bg-slate-700 group-hover:bg-blue-600 group-hover:text-white text-slate-300 rounded-lg text-[10px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 transition-all">
+                Launch Merger Editor <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            {/* Card 2: OPA Rego Compliance */}
+            <div 
+              onClick={() => setView('opa-validator')}
+              className="group cursor-pointer bg-slate-900/40 border border-slate-800/80 hover:border-indigo-500/50 hover:bg-slate-900/60 transition-all p-8 rounded-2xl flex flex-col gap-5 relative overflow-hidden shadow-[0_20px_40px_rgba(0,0,0,0.3)] shadow-slate-950"
+            >
+              <div className="absolute top-0 right-0 w-24 h-24 bg-indigo-500/5 rounded-full blur-2xl group-hover:bg-indigo-500/10 transition-colors" />
+              <div className="w-11 h-11 bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 rounded-xl flex items-center justify-center shadow-inner group-hover:scale-110 transition-transform">
+                <Shield className="w-5 h-5 animate-pulse" />
+              </div>
+              <div className="space-y-1.5">
+                <h3 className="text-base font-bold text-slate-100 group-hover:text-indigo-400 transition-colors uppercase tracking-tight">
+                  OPA POLICY GUARDIAN
+                </h3>
+                <p className="text-[11px] text-slate-500 font-mono tracking-wider uppercase font-extrabold">Rego Policy Sandboxing</p>
+              </div>
+              <p className="text-xs text-slate-400 leading-relaxed font-normal">
+                Validate schemas instantly against OPA Rego governance scripts. Prevent security leaks, force raw https:// URLs, mandate descriptions, and configure naming guardrails.
+              </p>
+              <ul className="text-[10px] text-slate-500 space-y-1 font-mono uppercase tracking-tight mt-1 border-t border-slate-800/60 pt-4">
+                <li className="flex items-center gap-2"><div className="w-1.5 h-1.5 rounded-full bg-slate-700" /> Interactive REGO syntax compiler</li>
+                <li className="flex items-center gap-2"><div className="w-1.5 h-1.5 rounded-full bg-slate-700" /> Prebuilt corporate policies</li>
+                <li className="flex items-center gap-2"><div className="w-1.5 h-1.5 rounded-full bg-slate-700" /> Live scoring & compliance reports</li>
+              </ul>
+              <button className="mt-4 py-2 bg-slate-800 hover:bg-slate-700 group-hover:bg-indigo-600 group-hover:text-white text-slate-300 rounded-lg text-[10px] font-bold uppercase tracking-widest flex items-center justify-center gap-2 transition-all">
+                Launch OPA Validator <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+          </div>
+        </main>
+
+        {/* Informative Hub Footer */}
+        <footer className="h-12 border-t border-slate-900 bg-slate-900/10 flex items-center justify-between px-8 text-[9px] font-mono text-slate-600 uppercase shrink-0">
+          <span>Enterprise Standards: OAS 3.0 & OPA Rego Compliance Hub</span>
+          <span>SYSTEM VERSION: V1.5.0-ALPHA</span>
+        </footer>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-300 font-sans selection:bg-blue-500/30">
       {/* Header */}
       <header className="h-16 border-b border-slate-800 bg-slate-900/50 backdrop-blur-md flex items-center justify-between px-6 sticky top-0 z-50">
         <div className="flex items-center gap-4">
+          <button 
+            onClick={() => setView('home')}
+            className="text-[9px] bg-slate-850 hover:bg-slate-805 hover:text-white px-2.5 py-1.5 rounded text-slate-400 font-bold uppercase border border-slate-800/80 cursor-pointer flex items-center gap-1 transition-all"
+          >
+            ← Voltar para a Home
+          </button>
+          <div className="w-px h-6 bg-slate-800" />
           <div className="w-8 h-8 rounded bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-600/20">
             <Cpu className="w-5 h-5 text-white" />
           </div>
